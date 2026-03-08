@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ayush's Flashcard Quiz App</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0f0e17;--surface:#1a1829;--card-front:#1e1d2e;--card-back:#16213e;
+  --accent:#f9c846;--accent2:#e94560;--accent3:#0f3460;--green:#4ade80;--red:#f87171;
+  --text:#fffffe;--muted:#a7a9be;--border:rgba(255,255,255,0.08);
+}
+body{font-family:'Plus Jakarta Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+
+/* BG Pattern */
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;
+  background-image: radial-gradient(ellipse at 20% 20%, rgba(249,200,70,0.07) 0%, transparent 50%),
+                    radial-gradient(ellipse at 80% 80%, rgba(233,69,96,0.07) 0%, transparent 50%),
+                    radial-gradient(ellipse at 50% 50%, rgba(15,52,96,0.3) 0%, transparent 70%);
+}
+
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:24px 40px;border-bottom:1px solid var(--border);
+}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{
+  width:40px;height:40px;background:var(--accent);border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:20px;
+}
+.logo-text{font-family:'Playfair Display',serif;font-size:20px;font-weight:700;}
+.logo-text span{color:var(--accent);}
+.header-badge{
+  font-size:12px;color:var(--muted);border:1px solid var(--border);
+  border-radius:100px;padding:6px 14px;letter-spacing:0.05em;
+}
+
+/* ── SCREENS ── */
+.screen{display:none;flex:1;}
+.screen.active{display:flex;flex-direction:column;}
+
+/* ── HOME SCREEN ── */
+#homeScreen{align-items:center;justify-content:center;padding:40px 20px;gap:48px;}
+.home-hero{text-align:center;max-width:600px;}
+.home-hero h1{
+  font-family:'Playfair Display',serif;font-size:clamp(36px,7vw,64px);
+  font-weight:900;line-height:1.1;margin-bottom:16px;
+}
+.home-hero h1 em{color:var(--accent);font-style:normal;}
+.home-hero p{color:var(--muted);font-size:16px;line-height:1.7;max-width:480px;margin:0 auto;}
+
+.deck-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  gap:16px;width:100%;max-width:900px;
+}
+.deck-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:20px;
+  padding:24px;cursor:pointer;transition:all 0.3s;position:relative;overflow:hidden;
+}
+.deck-card::before{
+  content:'';position:absolute;inset:0;opacity:0;transition:opacity 0.3s;
+  background:linear-gradient(135deg, rgba(249,200,70,0.1), rgba(233,69,96,0.1));
+}
+.deck-card:hover{transform:translateY(-4px);border-color:rgba(249,200,70,0.3);}
+.deck-card:hover::before{opacity:1;}
+.deck-emoji{font-size:36px;margin-bottom:12px;}
+.deck-name{font-family:'Playfair Display',serif;font-size:18px;font-weight:700;margin-bottom:6px;}
+.deck-count{font-size:12px;color:var(--muted);}
+.deck-tag{
+  display:inline-block;margin-top:12px;font-size:11px;font-weight:600;
+  padding:4px 10px;border-radius:100px;letter-spacing:0.05em;
+}
+
+/* ── QUIZ SCREEN ── */
+#quizScreen{align-items:center;padding:32px 20px;gap:24px;}
+.quiz-header{width:100%;max-width:700px;display:flex;align-items:center;gap:16px;}
+.back-btn{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:8px 16px;color:var(--muted);cursor:pointer;font-size:13px;
+  transition:all 0.2s;font-family:'Plus Jakarta Sans',sans-serif;
+}
+.back-btn:hover{border-color:var(--accent);color:var(--accent);}
+.deck-title-bar{flex:1;}
+.deck-title-bar h2{font-family:'Playfair Display',serif;font-size:22px;}
+.deck-title-bar p{font-size:13px;color:var(--muted);margin-top:2px;}
+
+/* Progress */
+.progress-wrap{width:100%;max-width:700px;}
+.progress-info{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:8px;}
+.progress-bar{height:6px;background:var(--surface);border-radius:100px;overflow:hidden;}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:100px;transition:width 0.5s ease;}
+
+/* Stats row */
+.stats-row{display:flex;gap:12px;}
+.stat-pill{
+  display:flex;align-items:center;gap:6px;background:var(--surface);
+  border:1px solid var(--border);border-radius:100px;padding:6px 14px;font-size:13px;
+}
+.stat-dot{width:8px;height:8px;border-radius:50%;}
+.dot-green{background:var(--green);}
+.dot-red{background:var(--red);}
+
+/* ── FLASHCARD ── */
+.card-scene{width:100%;max-width:700px;height:320px;perspective:1000px;cursor:pointer;}
+.card-3d{
+  width:100%;height:100%;position:relative;transform-style:preserve-3d;
+  transition:transform 0.6s cubic-bezier(0.4,0,0.2,1);
+}
+.card-3d.flipped{transform:rotateY(180deg);}
+.card-face{
+  position:absolute;inset:0;border-radius:24px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:40px;backface-visibility:hidden;
+  border:1px solid var(--border);
+}
+.card-front{
+  background:linear-gradient(135deg, var(--card-front), #252438);
+}
+.card-back{
+  background:linear-gradient(135deg, var(--card-back), #0d1b3e);
+  transform:rotateY(180deg);
+}
+.card-label{
+  position:absolute;top:20px;left:24px;font-size:11px;font-weight:600;
+  letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);
+}
+.card-number{
+  position:absolute;top:20px;right:24px;font-size:11px;color:var(--muted);
+}
+.card-content{text-align:center;}
+.card-emoji{font-size:44px;margin-bottom:16px;}
+.card-text{font-family:'Playfair Display',serif;font-size:clamp(18px,3vw,26px);font-weight:700;line-height:1.4;}
+.card-hint{margin-top:12px;font-size:13px;color:var(--muted);}
+.card-flip-hint{
+  position:absolute;bottom:20px;font-size:12px;color:var(--muted);
+  display:flex;align-items:center;gap:6px;
+}
+.flip-icon{font-size:16px;animation:spin 3s linear infinite;}
+@keyframes spin{from{transform:rotateY(0deg);}to{transform:rotateY(360deg);}}
+
+/* Answer buttons */
+.answer-btns{display:flex;gap:16px;width:100%;max-width:700px;}
+.ans-btn{
+  flex:1;padding:18px;border-radius:16px;border:2px solid var(--border);
+  background:var(--surface);color:var(--text);font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:15px;font-weight:600;cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+}
+.ans-btn:disabled{opacity:0.4;cursor:not-allowed;}
+.ans-btn.got-it:hover{border-color:var(--green);background:rgba(74,222,128,0.1);color:var(--green);}
+.ans-btn.try-again:hover{border-color:var(--red);background:rgba(248,113,113,0.1);color:var(--red);}
+.ans-btn.got-it.selected{border-color:var(--green);background:rgba(74,222,128,0.15);color:var(--green);}
+.ans-btn.try-again.selected{border-color:var(--red);background:rgba(248,113,113,0.15);color:var(--red);}
+
+.next-btn{
+  background:linear-gradient(135deg,var(--accent),#f0a500);border:none;
+  border-radius:16px;padding:16px 40px;color:#0f0e17;font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:15px;font-weight:700;cursor:pointer;transition:all 0.2s;
+  display:none;
+}
+.next-btn.show{display:block;}
+.next-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(249,200,70,0.3);}
+
+/* ── RESULTS SCREEN ── */
+#resultsScreen{align-items:center;justify-content:center;padding:40px 20px;gap:32px;}
+.results-card{
+  background:var(--surface);border:1px solid var(--border);border-radius:28px;
+  padding:48px;text-align:center;max-width:500px;width:100%;
+}
+.results-emoji{font-size:72px;margin-bottom:16px;display:block;}
+.results-title{font-family:'Playfair Display',serif;font-size:36px;font-weight:900;margin-bottom:8px;}
+.results-sub{color:var(--muted);font-size:15px;margin-bottom:32px;}
+.score-ring{
+  width:140px;height:140px;margin:0 auto 32px;position:relative;
+}
+.score-ring svg{transform:rotate(-90deg);}
+.score-ring-text{
+  position:absolute;inset:0;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.score-pct{font-family:'Playfair Display',serif;font-size:32px;font-weight:900;color:var(--accent);}
+.score-label{font-size:12px;color:var(--muted);}
+.results-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:32px;}
+.res-stat{background:rgba(255,255,255,0.03);border:1px solid var(--border);border-radius:14px;padding:16px;}
+.res-stat-val{font-family:'Playfair Display',serif;font-size:28px;font-weight:700;margin-bottom:4px;}
+.res-stat-label{font-size:12px;color:var(--muted);}
+.results-btns{display:flex;gap:12px;}
+.res-btn{
+  flex:1;padding:14px;border-radius:14px;font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:14px;font-weight:600;cursor:pointer;transition:all 0.2s;border:1px solid var(--border);
+}
+.res-btn-primary{background:var(--accent);color:#0f0e17;border-color:var(--accent);}
+.res-btn-primary:hover{opacity:0.9;transform:translateY(-1px);}
+.res-btn-secondary{background:var(--surface);color:var(--text);}
+.res-btn-secondary:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── ADD CARD SCREEN ── */
+#addScreen{align-items:center;padding:40px 20px;gap:24px;}
+.add-form{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:36px;max-width:560px;width:100%;}
+.add-form h2{font-family:'Playfair Display',serif;font-size:26px;margin-bottom:6px;}
+.add-form p{color:var(--muted);font-size:14px;margin-bottom:28px;}
+.form-group{margin-bottom:18px;}
+.form-label{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:0.05em;text-transform:uppercase;margin-bottom:8px;display:block;}
+.form-input,.form-select,.form-textarea{
+  width:100%;background:rgba(255,255,255,0.04);border:1px solid var(--border);
+  border-radius:12px;padding:12px 16px;color:var(--text);
+  font-family:'Plus Jakarta Sans',sans-serif;font-size:14px;outline:none;
+  transition:border-color 0.2s;
+}
+.form-textarea{resize:vertical;min-height:80px;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--accent);}
+.form-select option{background:#1a1829;}
+.add-btn{
+  width:100%;padding:14px;background:linear-gradient(135deg,var(--accent),#f0a500);
+  border:none;border-radius:12px;color:#0f0e17;font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:15px;font-weight:700;cursor:pointer;margin-top:8px;transition:all 0.2s;
+}
+.add-btn:hover{opacity:0.9;transform:translateY(-1px);}
+.success-toast{
+  position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(100px);
+  background:var(--green);color:#0f0e17;padding:12px 24px;border-radius:100px;
+  font-weight:600;font-size:14px;transition:transform 0.4s;z-index:100;
+}
+.success-toast.show{transform:translateX(-50%) translateY(0);}
+
+/* Nav */
+.bottom-nav{
+  display:flex;justify-content:center;gap:8px;padding:20px;
+  border-top:1px solid var(--border);
+}
+.nav-btn{
+  background:none;border:1px solid var(--border);border-radius:100px;
+  padding:8px 20px;color:var(--muted);font-family:'Plus Jakarta Sans',sans-serif;
+  font-size:13px;font-weight:500;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px;
+}
+.nav-btn:hover,.nav-btn.active{background:var(--accent);border-color:var(--accent);color:#0f0e17;font-weight:700;}
+
+/* Animations */
+.card-scene{animation:cardIn 0.4s ease;}
+@keyframes cardIn{from{opacity:0;transform:scale(0.95);}to{opacity:1;transform:scale(1);}}
+
+@media(max-width:600px){
+  header{padding:16px 20px;}
+  .answer-btns{flex-direction:column;}
+  .results-btns{flex-direction:column;}
+  .deck-grid{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🃏</div>
+      <div class="logo-text">Flash<span>Cards</span></div>
+    </div>
+    <div class="header-badge">✦ Made by Ayush ✦</div>
+  </header>
+
+  <!-- HOME SCREEN -->
+  <div class="screen active" id="homeScreen">
+    <div class="home-hero">
+      <h1>Learn Faster with<br/><em>Flashcards</em></h1>
+      <p>Pick a deck, flip through cards, and track your progress. The smartest way to study anything.</p>
+    </div>
+    <div class="deck-grid" id="deckGrid"></div>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div class="screen" id="quizScreen">
+    <div class="quiz-header">
+      <button class="back-btn" onclick="goHome()">← Back</button>
+      <div class="deck-title-bar">
+        <h2 id="quizDeckName"></h2>
+        <p id="quizDeckSub"></p>
+      </div>
+      <div class="stats-row">
+        <div class="stat-pill"><div class="stat-dot dot-green"></div><span id="scoreGood">0</span></div>
+        <div class="stat-pill"><div class="stat-dot dot-red"></div><span id="scoreBad">0</span></div>
+      </div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span id="progressText">Card 1 of 10</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+    </div>
+    <div class="card-scene" id="cardScene" onclick="flipCard()">
+      <div class="card-3d" id="card3d">
+        <div class="card-face card-front">
+          <span class="card-label">Question</span>
+          <span class="card-number" id="cardNum"></span>
+          <div class="card-content">
+            <div class="card-emoji" id="cardEmoji"></div>
+            <div class="card-text" id="cardQuestion"></div>
+            <div class="card-hint">Tap the card to reveal the answer</div>
+          </div>
+          <div class="card-flip-hint"><span class="flip-icon">🔄</span> Tap to flip</div>
+        </div>
+        <div class="card-face card-back">
+          <span class="card-label">Answer</span>
+          <div class="card-content">
+            <div class="card-emoji">✅</div>
+            <div class="card-text" id="cardAnswer"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="answer-btns" id="answerBtns">
+      <button class="ans-btn try-again" id="btnWrong" onclick="markAnswer(false)" disabled>❌ Try Again</button>
+      <button class="ans-btn got-it" id="btnRight" onclick="markAnswer(true)" disabled>✅ Got It!</button>
+    </div>
+    <button class="next-btn" id="nextBtn" onclick="nextCard()">Next Card →</button>
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div class="screen" id="resultsScreen">
+    <div class="results-card">
+      <span class="results-emoji" id="resEmoji"></span>
+      <div class="results-title" id="resTitle"></div>
+      <div class="results-sub" id="resSub"></div>
+      <div class="score-ring">
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <circle cx="70" cy="70" r="58" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="12"/>
+          <circle cx="70" cy="70" r="58" fill="none" stroke="url(#grad)" stroke-width="12"
+            stroke-linecap="round" stroke-dasharray="364" id="scoreCircle" stroke-dashoffset="364"/>
+          <defs>
+            <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" style="stop-color:#f9c846"/>
+              <stop offset="100%" style="stop-color:#e94560"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <div class="score-ring-text">
+          <div class="score-pct" id="scorePct">0%</div>
+          <div class="score-label">accuracy</div>
+        </div>
+      </div>
+      <div class="results-stats">
+        <div class="res-stat">
+          <div class="res-stat-val" style="color:var(--green)" id="resCorrect">0</div>
+          <div class="res-stat-label">✅ Correct</div>
+        </div>
+        <div class="res-stat">
+          <div class="res-stat-val" style="color:var(--red)" id="resWrong">0</div>
+          <div class="res-stat-label">❌ Wrong</div>
+        </div>
+        <div class="res-stat">
+          <div class="res-stat-val" id="resTotal">0</div>
+          <div class="res-stat-label">📚 Total Cards</div>
+        </div>
+        <div class="res-stat">
+          <div class="res-stat-val" id="resStreak" style="color:var(--accent)">0</div>
+          <div class="res-stat-label">🔥 Best Streak</div>
+        </div>
+      </div>
+      <div class="results-btns">
+        <button class="res-btn res-btn-secondary" onclick="goHome()">🏠 Home</button>
+        <button class="res-btn res-btn-primary" id="retryBtn" onclick="retryDeck()">🔄 Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD CARD SCREEN -->
+  <div class="screen" id="addScreen">
+    <div class="add-form">
+      <h2>Add New Card ✨</h2>
+      <p>Create your own flashcards for any topic you want to study.</p>
+      <div class="form-group">
+        <label class="form-label">Deck / Category</label>
+        <select class="form-select" id="deckSelect"></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Question (Front)</label>
+        <textarea class="form-textarea" id="newQuestion" placeholder="Enter your question here..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Answer (Back)</label>
+        <textarea class="form-textarea" id="newAnswer" placeholder="Enter the answer here..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Emoji Icon</label>
+        <input class="form-input" id="newEmoji" placeholder="e.g. 🌍 or 🧪" value="📝" maxlength="4"/>
+      </div>
+      <button class="add-btn" onclick="addCard()">+ Add Card to Deck</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div class="bottom-nav">
+    <button class="nav-btn active" id="navHome" onclick="showScreen('homeScreen','navHome')">🏠 Decks</button>
+    <button class="nav-btn" id="navAdd" onclick="showScreen('addScreen','navAdd')">➕ Add Card</button>
+  </div>
+</div>
+
+<div class="success-toast" id="toast">✅ Card added successfully!</div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────
+const decks = [
+  {
+    id:'geo', name:'Geography', emoji:'🌍',
+    color:'rgba(56,189,248,0.15)', tag:'🌏 World',
+    cards:[
+      {q:'What is the capital of France?', a:'Paris 🗼', e:'🇫🇷'},
+      {q:'What is the largest country by area?', a:'Russia 🇷🇺', e:'🗺️'},
+      {q:'Which country has the most people?', a:'India 🇮🇳', e:'👥'},
+      {q:'What is the longest river in the world?', a:'The Nile River 🌊', e:'🏞️'},
+      {q:'Which continent is the Sahara Desert on?', a:'Africa 🌵', e:'🏜️'},
+      {q:'What is the capital of Japan?', a:'Tokyo 🗾', e:'🇯🇵'},
+      {q:'Which ocean is the largest?', a:'The Pacific Ocean 🌊', e:'🌊'},
+      {q:'What is the smallest country in the world?', a:'Vatican City ⛪', e:'🏛️'},
+    ]
+  },
+  {
+    id:'math', name:'Mathematics', emoji:'🔢',
+    color:'rgba(249,200,70,0.12)', tag:'🧮 Numbers',
+    cards:[
+      {q:'What is 12 × 12?', a:'144', e:'✖️'},
+      {q:'What is the value of π (pi)?', a:'3.14159...', e:'🥧'},
+      {q:'What is the square root of 144?', a:'12', e:'√'},
+      {q:'What is 15% of 200?', a:'30', e:'💯'},
+      {q:'What is 2 to the power of 10?', a:'1024', e:'⚡'},
+      {q:'What shape has 8 sides?', a:'Octagon', e:'🔷'},
+      {q:'What is the sum of angles in a triangle?', a:'180 degrees', e:'📐'},
+    ]
+  },
+  {
+    id:'science', name:'Science', emoji:'🔬',
+    color:'rgba(74,222,128,0.12)', tag:'🧪 Lab',
+    cards:[
+      {q:'What is H₂O?', a:'Water 💧', e:'🧪'},
+      {q:'Who invented the telephone?', a:'Alexander Graham Bell 📞', e:'📱'},
+      {q:'What planet is closest to the Sun?', a:'Mercury ☀️', e:'🪐'},
+      {q:'What gas do plants absorb?', a:'Carbon Dioxide (CO₂) 🌿', e:'🌱'},
+      {q:'How many bones are in the human body?', a:'206 bones 🦴', e:'💀'},
+      {q:'What is the speed of light?', a:'299,792,458 m/s ⚡', e:'💡'},
+      {q:'What is the chemical symbol for Gold?', a:'Au (Aurum) 🥇', e:'⚗️'},
+      {q:'Who developed the Theory of Relativity?', a:'Albert Einstein 🧠', e:'🔭'},
+    ]
+  },
+  {
+    id:'history', name:'History', emoji:'🏛️',
+    color:'rgba(233,69,96,0.12)', tag:'📜 Past',
+    cards:[
+      {q:'In what year did World War II end?', a:'1945 🕊️', e:'📅'},
+      {q:'Who was the first President of the USA?', a:'George Washington 🦅', e:'🇺🇸'},
+      {q:'In which year did India gain independence?', a:'1947 🇮🇳', e:'🎉'},
+      {q:'Who built the Taj Mahal?', a:'Emperor Shah Jahan 🕌', e:'🏰'},
+      {q:'What ancient wonder was in Alexandria?', a:'The Great Lighthouse 🔦', e:'🌟'},
+      {q:'Who wrote the Indian Constitution?', a:'Dr. B.R. Ambedkar ✍️', e:'📖'},
+    ]
+  },
+  {
+    id:'python', name:'Python Code', emoji:'🐍',
+    color:'rgba(129,140,248,0.15)', tag:'💻 Coding',
+    cards:[
+      {q:'How do you print "Hello" in Python?', a:'print("Hello") 🖨️', e:'💬'},
+      {q:'What function gives a random number?', a:'random.randint(1, 100) 🎲', e:'🎰'},
+      {q:'What does len() do?', a:'Returns the length of a string or list 📏', e:'📐'},
+      {q:'How do you create a list in Python?', a:'my_list = [1, 2, 3] 📝', e:'📋'},
+      {q:'What keyword starts a function?', a:'def (e.g. def my_func():) ⚙️', e:'🔧'},
+      {q:'How do you import a module?', a:'import module_name 📦', e:'📥'},
+      {q:'What does // do in Python?', a:'Floor division (e.g. 7//2 = 3) ➗', e:'🔢'},
+    ]
+  }
+];
+
+// ── STATE ──────────────────────────────────────────────────
+let currentDeck = null;
+let currentCards = [];
+let currentIndex = 0;
+let correct = 0;
+let wrong = 0;
+let streak = 0;
+let bestStreak = 0;
+let isFlipped = false;
+let answered = false;
+
+// ── INIT ──────────────────────────────────────────────────
+function init() {
+  renderDecks();
+  populateDeckSelect();
+}
+
+function renderDecks() {
+  const grid = document.getElementById('deckGrid');
+  grid.innerHTML = decks.map(d => `
+    <div class="deck-card" onclick="startDeck('${d.id}')" style="border-color:${d.color.replace('0.12','0.3')}">
+      <div class="deck-emoji">${d.emoji}</div>
+      <div class="deck-name">${d.name}</div>
+      <div class="deck-count">${d.cards.length} cards</div>
+      <div class="deck-tag" style="background:${d.color};color:var(--text)">${d.tag}</div>
+    </div>
+  `).join('');
+}
+
+function populateDeckSelect() {
+  const sel = document.getElementById('deckSelect');
+  sel.innerHTML = decks.map(d => `<option value="${d.id}">${d.emoji} ${d.name}</option>`).join('');
+}
+
+// ── NAVIGATION ──────────────────────────────────────────────────
+function showScreen(screenId, navId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  if (navId) document.getElementById(navId).classList.add('active');
+}
+
+function goHome() {
+  showScreen('homeScreen','navHome');
+}
+
+// ── QUIZ LOGIC ──────────────────────────────────────────────────
+function startDeck(deckId) {
+  currentDeck = decks.find(d => d.id === deckId);
+  currentCards = [...currentDeck.cards].sort(() => Math.random() - 0.5);
+  currentIndex = 0; correct = 0; wrong = 0; streak = 0; bestStreak = 0;
+
+  document.getElementById('quizDeckName').textContent = currentDeck.emoji + ' ' + currentDeck.name;
+  document.getElementById('quizDeckSub').textContent = currentCards.length + ' cards · Tap to flip';
+
+  showScreen('quizScreen', null);
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  loadCard();
+}
+
+function loadCard() {
+  if (currentIndex >= currentCards.length) { showResults(); return; }
+
+  const card = currentCards[currentIndex];
+  isFlipped = false;
+  answered = false;
+
+  document.getElementById('card3d').classList.remove('flipped');
+  document.getElementById('cardEmoji').textContent = card.e || '🃏';
+  document.getElementById('cardQuestion').textContent = card.q;
+  document.getElementById('cardAnswer').textContent = card.a;
+  document.getElementById('cardNum').textContent = (currentIndex+1) + ' / ' + currentCards.length;
+
+  // reset buttons
+  const btnW = document.getElementById('btnWrong');
+  const btnR = document.getElementById('btnRight');
+  btnW.disabled = true; btnR.disabled = true;
+  btnW.classList.remove('selected'); btnR.classList.remove('selected');
+  document.getElementById('nextBtn').classList.remove('show');
+
+  // update progress
+  const pct = Math.round((currentIndex / currentCards.length) * 100);
+  document.getElementById('progressText').textContent = 'Card ' + (currentIndex+1) + ' of ' + currentCards.length;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  // update score
+  document.getElementById('scoreGood').textContent = correct;
+  document.getElementById('scoreBad').textContent = wrong;
+
+  // re-trigger animation
+  const scene = document.getElementById('cardScene');
+  scene.style.animation = 'none';
+  scene.offsetHeight;
+  scene.style.animation = 'cardIn 0.4s ease';
+}
+
+function flipCard() {
+  if (answered) return;
+  isFlipped = !isFlipped;
+  document.getElementById('card3d').classList.toggle('flipped', isFlipped);
+  if (isFlipped) {
+    document.getElementById('btnWrong').disabled = false;
+    document.getElementById('btnRight').disabled = false;
+  }
+}
+
+function markAnswer(gotIt) {
+  if (answered) return;
+  answered = true;
+
+  if (gotIt) {
+    correct++;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+    document.getElementById('btnRight').classList.add('selected');
+  } else {
+    wrong++;
+    streak = 0;
+    document.getElementById('btnWrong').classList.add('selected');
+  }
+
+  document.getElementById('btnWrong').disabled = true;
+  document.getElementById('btnRight').disabled = true;
+  document.getElementById('scoreGood').textContent = correct;
+  document.getElementById('scoreBad').textContent = wrong;
+  document.getElementById('nextBtn').classList.add('show');
+}
+
+function nextCard() {
+  currentIndex++;
+  loadCard();
+}
+
+function showResults() {
+  const total = currentCards.length;
+  const pct = Math.round((correct / total) * 100);
+
+  let emoji, title, sub;
+  if (pct >= 90)      { emoji='🏆'; title='Outstanding!';    sub="You're a master of this topic!"; }
+  else if (pct >= 70) { emoji='🎉'; title='Great Job!';       sub='Strong performance! Keep it up!'; }
+  else if (pct >= 50) { emoji='👍'; title='Good Effort!';     sub='More than half right — keep practicing!'; }
+  else                { emoji='📖'; title='Keep Studying!';   sub="Review the deck and try again — you've got this!"; }
+
+  document.getElementById('resEmoji').textContent = emoji;
+  document.getElementById('resTitle').textContent = title;
+  document.getElementById('resSub').textContent = sub;
+  document.getElementById('scorePct').textContent = pct + '%';
+  document.getElementById('resCorrect').textContent = correct;
+  document.getElementById('resWrong').textContent = wrong;
+  document.getElementById('resTotal').textContent = total;
+  document.getElementById('resStreak').textContent = bestStreak;
+
+  // animate ring
+  const offset = 364 - (364 * pct / 100);
+  setTimeout(() => {
+    document.getElementById('scoreCircle').style.transition = 'stroke-dashoffset 1.2s ease';
+    document.getElementById('scoreCircle').style.strokeDashoffset = offset;
+  }, 300);
+
+  showScreen('resultsScreen', null);
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+}
+
+function retryDeck() {
+  document.getElementById('scoreCircle').style.transition = 'none';
+  document.getElementById('scoreCircle').style.strokeDashoffset = 364;
+  startDeck(currentDeck.id);
+}
+
+// ── ADD CARD ──────────────────────────────────────────────────
+function addCard() {
+  const deckId   = document.getElementById('deckSelect').value;
+  const question = document.getElementById('newQuestion').value.trim();
+  const answer   = document.getElementById('newAnswer').value.trim();
+  const emoji    = document.getElementById('newEmoji').value.trim() || '📝';
+
+  if (!question || !answer) { alert('Please fill in both question and answer!'); return; }
+
+  const deck = decks.find(d => d.id === deckId);
+  deck.cards.push({ q: question, a: answer, e: emoji });
+
+  document.getElementById('newQuestion').value = '';
+  document.getElementById('newAnswer').value = '';
+  document.getElementById('newEmoji').value = '📝';
+
+  renderDecks();
+
+  const toast = document.getElementById('toast');
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2500);
+}
+
+init();
+</script>
+</body>
+</html>
